@@ -1,4 +1,6 @@
-import cheerio from 'cheerio';
+import { load, type CheerioAPI } from 'cheerio';
+
+export type OfficialProductImageMeta = { src: string; alt?: string; title?: string };
 
 type OfficialParseResult = {
   name?: string;
@@ -9,9 +11,10 @@ type OfficialParseResult = {
   storeName?: string;
   officialUrl?: string;
   imageCandidates?: string[];
+  imageMeta?: OfficialProductImageMeta[];
 };
 
-function parseJsonLd($: cheerio.CheerioAPI): any[] {
+function parseJsonLd($: CheerioAPI): any[] {
   const results: any[] = [];
   $('script[type="application/ld+json"]').each((_, el) => {
     try {
@@ -31,7 +34,7 @@ export async function parseOfficialProduct(url: string): Promise<OfficialParseRe
     const res = await fetch(url, { method: 'GET' });
     if (!res.ok) return null;
     const html = await res.text();
-    const $ = cheerio.load(html);
+    const $ = load(html);
 
     const meta = (name: string) => $('meta').filter((_, el) => ($(el).attr('property') || $(el).attr('name') || '').toLowerCase() === name.toLowerCase()).attr('content') || undefined;
 
@@ -67,7 +70,7 @@ export async function parseOfficialProduct(url: string): Promise<OfficialParseRe
     if (ogImage) result.imageCandidates!.push(ogImage);
 
     // heuristics: find images inside product container and collect alt/title metadata
-    const imgMeta: Array<{ src: string; alt?: string; title?: string }> = [];
+    const imgMeta: OfficialProductImageMeta[] = [];
     $('img').each((_, img) => {
       const src = $(img).attr('src') || $(img).attr('data-src');
       if (!src) return;

@@ -3,39 +3,26 @@
  *
  * Uso:
  *   npm run migrate:firestore
- *   npm run migrate:firestore -- --force
+ *   npm run migrate:firestore:force
  *
- * Requiere reglas de Firestore que permitan escritura durante la migración
- * (ver firestore.rules) o autenticación admin.
+ * Requiere Application Default Credentials o GOOGLE_APPLICATION_CREDENTIALS.
  */
-import { initializeApp } from 'firebase/app';
-import { getFirestore, doc, getDoc, setDoc, collection, writeBatch } from 'firebase/firestore';
+import { applicationDefault, initializeApp } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
 import { countries } from '../src/data/locations.ts';
 import { offers, products } from '../src/data/products.ts';
 import { verifiedCordobaOffers, verifiedCordobaProducts } from '../src/data/verifiedCordoba.ts';
+import { COLLECTIONS } from '../src/integrations/firebase/collections.ts';
 
 const force = process.argv.includes('--force');
 
-const firebaseConfig = {
-  apiKey: process.env.VITE_FIREBASE_API_KEY || 'AIzaSyAkVGlTq-KLe443x1zprcdyPVfM1k9234Y',
-  authDomain: process.env.VITE_FIREBASE_AUTH_DOMAIN || 'global-wear.firebaseapp.com',
-  projectId: process.env.VITE_FIREBASE_PROJECT_ID || 'global-wear',
-  storageBucket: process.env.VITE_FIREBASE_STORAGE_BUCKET || 'global-wear.firebasestorage.app',
-  messagingSenderId: process.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '211115249334',
-  appId: process.env.VITE_FIREBASE_APP_ID || '1:211115249334:web:4cba2d3541c6db03c6a017',
-};
+const projectId = process.env.VITE_FIREBASE_PROJECT_ID || 'global-wear';
 
-const app = initializeApp(firebaseConfig);
+const app = initializeApp({
+  credential: applicationDefault(),
+  projectId,
+});
 const db = getFirestore(app);
-
-const COLLECTIONS = {
-  profiles: 'profiles',
-  products: 'products',
-  offers: 'offers',
-  catalogSyncErrors: 'catalog_sync_errors',
-  countries: 'countries',
-  meta: '_meta',
-} as const;
 
 function slugify(value: string) {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
@@ -67,9 +54,9 @@ async function commitInBatches(
 ) {
   let written = 0;
   for (const group of chunkArray(items, 400)) {
-    const batch = writeBatch(db);
+    const batch = db.batch();
     group.forEach(({ id, data }) => {
-      batch.set(doc(db, collectionName, id), data, { merge: true });
+      batch.set(db.collection(collectionName).doc(id), data, { merge: true });
     });
     await batch.commit();
     written += group.length;
@@ -78,8 +65,8 @@ async function commitInBatches(
 }
 
 async function seedCollections() {
-  const metaRef = doc(db, COLLECTIONS.meta, 'schema');
-  const existing = await getDoc(metaRef);
+  const metaRef = db.collection(COLLECTIONS.meta).doc('schema');
+  const existing = await metaRef.get();
   if (existing.exists() && !force) {
     console.log('Schema ya existe. Usa --force para reseeding.');
     console.log(existing.data());
@@ -156,7 +143,7 @@ async function seedCollections() {
   const countriesCount = await commitInBatches(countryRows, COLLECTIONS.countries);
 
   // Documento marcador para catalog_sync_errors (crea la colección)
-  await setDoc(doc(collection(db, COLLECTIONS.catalogSyncErrors), '_init'), {
+  await db.collection(COLLECTIONS.catalogSyncErrors).doc('_init').set({
     productId: '_init',
     country: null,
     reason: 'bootstrap',
@@ -175,19 +162,17 @@ async function seedCollections() {
     updatedAt: new Date().toISOString(),
   };
 
-  await setDoc(metaRef, schema, { merge: true });
+  await metaRef.set(schema, { merge: true });
   return schema;
 }
 
 try {
-  console.log(`Migrando catálogo a Firestore (${firebaseConfig.projectId})...`);
+  console.log(`Migrando catálogo a Firestore (${projectId})...`);
   const result = await seedCollections();
   console.log('Migración completada:', result);
   process.exit(0);
 } catch (error) {
   console.error('La migración falló:', error instanceof Error ? error.message : error);
-  console.error(
-    'Tip: desplegá firestore.rules permitiendo escritura temporal, o ejecutá desde un entorno con permisos.'
-  );
+  console.error('Tip: configura Application Default Credentials o GOOGLE_APPLICATION_CREDENTIALS.');
   process.exit(1);
 }

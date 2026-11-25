@@ -1,17 +1,42 @@
 # Global-Wear
 
-## Migrar el catálogo a Supabase
+## Persistencia en Firebase
 
-El proyecto incluye un migrador idempotente para crear las tablas `products` y `offers` y cargar el catálogo local mediante upsert. La clave pública no alcanza para crear tablas ni escribir con RLS: configura una Service Role Key y la conexión PostgreSQL privada en tu entorno, sin subirlas al repositorio.
+La aplicación usa Firebase Authentication para las cuentas y Cloud Firestore para los datos. Las consultas y escrituras de la aplicación pasan por los servicios de `src/services/firestore`; no se usa el cliente de Supabase.
 
-En PowerShell:
+`AppProvider` en `src/context/AppContext.tsx` centraliza la carga del catálogo desde Firestore. `AuthProvider` en `src/context/AuthContext.tsx` gestiona el estado de sesión y las operaciones de registro, inicio y cierre de sesión mediante Firebase Auth.
+
+### Colecciones
+
+| Colección | Documento | Contenido |
+| --- | --- | --- |
+| `profiles` | UID de Firebase Auth | Nombre, correo y rol del usuario. Se crea al registrarse/iniciar sesión. |
+| `products` | ID del producto | Catálogo de productos. |
+| `offers` | ID determinista de la oferta | Precio y disponibilidad por tienda, país y ciudad. |
+| `countries` | Código del país | Países, monedas y ciudades. |
+| `catalog_sync_errors` | ID automático | Errores de sincronización del catálogo. |
+| `_meta` | `schema` | Versión y conteos del catálogo inicializado. |
+
+Firestore crea las colecciones al escribir el primer documento. El migrador usa Firebase Admin SDK y requiere credenciales de servidor con permisos sobre el proyecto. Mantén el archivo de cuenta de servicio fuera del repositorio y configura la variable en PowerShell:
 
 ```powershell
-$env:SUPABASE_SECRET_KEY = "tu-secret-key"
-$env:SUPABASE_DB_URL = "postgresql://postgres:[PASSWORD]@db.jhqxtjfkctrclyjyvaov.supabase.co:5432/postgres"
-npm run migrate:supabase
+$env:GOOGLE_APPLICATION_CREDENTIALS = "C:\ruta-segura\global-wear-admin.json"
 ```
 
-Para no dejar credenciales en el historial de PowerShell, también puedes ejecutar `./scripts/run-migration.ps1`; solicitará ambas claves de forma segura y las eliminará al terminar.
+Para inicializar `_meta`, `products`, `offers`, `countries` y `catalog_sync_errors` con los datos locales:
 
-El script puede ejecutarse varias veces: actualiza productos existentes y evita duplicar ofertas. Las cuentas de `auth.users` no se migran desde este script porque sus contraseñas y sesiones deben transferirse mediante las herramientas de Auth de Supabase.
+```powershell
+npm run migrate:firestore
+```
+
+Para volver a sembrar el catálogo:
+
+```powershell
+npm run migrate:firestore:force
+```
+
+La migración incluye el catálogo verificado de Córdoba. Los perfiles se crean cuando cada usuario se registra o inicia sesión; no se siembran desde el migrador.
+
+Configura las variables `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID` y `VITE_FIREBASE_APP_ID` en `.env` si no usas los valores por defecto del proyecto.
+
+Las reglas e índices están en `firestore.rules` y `firestore.indexes.json`. La migración con Admin SDK no requiere abrir escrituras públicas. El endpoint de chat, si está configurado mediante `VITE_CHAT_URL`, es un servicio HTTP externo y no una consulta de datos; el catálogo y los perfiles se leen/escriben en Firestore.

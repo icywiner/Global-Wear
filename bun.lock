@@ -5,7 +5,6 @@
     "": {
       "name": "globalwear-compare",
       "dependencies": {
-        "@supabase/supabase-js": "^2.101.1",
         "@types/node": "^25.5.2",
         "@types/react": "18",
         "@types/react-dom": "18",

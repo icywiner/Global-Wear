@@ -4,7 +4,7 @@ import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import { LocationProvider } from './context/LocationContext';
 import { AuthProvider } from './context/AuthContext';
-import { CatalogProvider } from './context/CatalogContext';
+import { AppProvider } from './context/AppContext';
 import 'leaflet/dist/leaflet.css';
 import './index.css';
 
@@ -12,11 +12,11 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <BrowserRouter>
       <AuthProvider>
-        <CatalogProvider>
+        <AppProvider>
           <LocationProvider>
             <App />
           </LocationProvider>
-        </CatalogProvider>
+        </AppProvider>
       </AuthProvider>
     </BrowserRouter>
   </React.StrictMode>

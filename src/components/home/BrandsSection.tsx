@@ -4,7 +4,7 @@ import { ChevronRight } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import SmartImage from '@/components/ui/SmartImage';
 import { useLocation } from '@/context/LocationContext';
-import { useCatalog } from '@/context/CatalogContext';
+import { useApp } from '@/context/AppContext';
 import { getCatalogBrandsForLocation } from '@/data/catalog';
 
 interface BrandsSectionProps {
@@ -94,7 +94,7 @@ const featuredOrder = [
 
 export default function BrandsSection({ onBrandSelect }: BrandsSectionProps) {
   const { country, city } = useLocation();
-  const { revision } = useCatalog();
+  const { revision } = useApp();
 
   const brandsForLocation = useMemo(() => {
     if (!country || !city) return [];

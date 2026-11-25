@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Search, X, TrendingUp, ShieldCheck, Sparkles } from 'lucide-react';
 import { useLocation } from '@/context/LocationContext';
-import { useCatalog } from '@/context/CatalogContext';
+import { useApp } from '@/context/AppContext';
 import { searchCatalogProducts } from '@/data/catalog';
 import SmartImage from '@/components/ui/SmartImage';
 
@@ -11,7 +11,7 @@ const quickSearches = ['Nike Air Force 1', 'Adidas Samba', "Levi's 501", 'Air Ma
 
 export default function HeroSection() {
   const { country, city } = useLocation();
-  const { revision } = useCatalog();
+  const { revision } = useApp();
   const [query, setQuery] = useState('');
   const [showSuggestions, setShowSuggestions] = useState(false);
   const navigate = useNavigate();

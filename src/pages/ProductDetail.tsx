@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useParams, Navigate, Link } from 'react-router-dom';
 import { useLocation } from '@/context/LocationContext';
-import { useCatalog } from '@/context/CatalogContext';
+import { useApp } from '@/context/AppContext';
 import {
   catalogOffers,
   catalogProducts,
@@ -24,7 +24,7 @@ import {
 export default function ProductDetail() {
   const { id } = useParams<{ id: string }>();
   const { country, city } = useLocation();
-  const { revision } = useCatalog();
+  const { revision } = useApp();
   const [imgError, setImgError] = useState(false);
   const [selectedImg, setSelectedImg] = useState(0);
 

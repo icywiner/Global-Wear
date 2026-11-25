@@ -3,7 +3,7 @@ import { FixedSizeList as List, type ListChildComponentProps } from 'react-windo
 import { useSearchParams } from 'react-router-dom';
 import { Search, SlidersHorizontal, X } from 'lucide-react';
 import { useLocation } from '@/context/LocationContext';
-import { useCatalog } from '@/context/CatalogContext';
+import { useApp } from '@/context/AppContext';
 import {
   categories,
   getCatalogBestOffer,
@@ -52,7 +52,7 @@ function ProductRow({ index, style, data }: ListChildComponentProps<RowData>) {
 
 export default function ProductsGrid() {
   const { country, city } = useLocation();
-  const { revision } = useCatalog();
+  const { revision } = useApp();
   const [searchParams, setSearchParams] = useSearchParams();
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(() => {
     const category = searchParams.get('categoria') as Category | null;

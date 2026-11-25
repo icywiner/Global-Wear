@@ -3,7 +3,10 @@ import { storage } from '@/integrations/firebase/client';
 import { products, type Product } from '@/data/products';
 import { resolveValidImageSource, buildImageCandidates } from '@/lib/imageValidation';
 import { imageLikelyMatchesProduct } from '@/services/imageHeuristics';
-import { parseOfficialProduct } from '@/services/officialSourceParser';
+import {
+  parseOfficialProduct,
+  type OfficialProductImageMeta,
+} from '@/services/officialSourceParser';
 import { logCatalogSyncError } from '@/services/firestore/catalogSyncErrors';
 import { slugify } from '@/services/firestore/helpers';
 
@@ -101,6 +104,7 @@ export async function syncCatalog(options?: { country?: string; brands?: string[
   for (const p of products) {
     if (allowedBrands && !allowedBrands.has(p.brand.toLowerCase())) continue;
     let productToUse: Product = p;
+    let productImageMeta: OfficialProductImageMeta[] | null = null;
 
     const officialUrl = p.officialProductUrl || p.priceSourceUrl;
     if (options?.fetchOfficial && officialUrl) {
@@ -112,7 +116,7 @@ export async function syncCatalog(options?: { country?: string; brands?: string[
           if (parsed.brand) productToUse.brand = parsed.brand;
           if (parsed.category) productToUse.category = parsed.category as Product['category'];
           if (parsed.imageCandidates?.length) productToUse.images = parsed.imageCandidates;
-          (productToUse as Product & { _imageMeta?: unknown })._imageMeta = parsed.imageMeta || null;
+          productImageMeta = parsed.imageMeta ?? null;
         }
       } catch {
         // continuar con el producto original
@@ -128,7 +132,7 @@ export async function syncCatalog(options?: { country?: string; brands?: string[
     const res = await syncProductImageToStorage(
       productToUse,
       country,
-      (productToUse as Product & { _imageMeta?: Array<{ src: string; alt?: string; title?: string }> })._imageMeta || null,
+      productImageMeta,
       { minScore: 3 }
     );
     results.push({ id: p.id, ok: !!res.ok, url: res.ok ? res.url : undefined, message: res.ok ? undefined : res.message });

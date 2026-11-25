@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { hydrateCatalog, getCatalogRevision } from '@/data/catalog';
 import { listOffers, listProducts } from '@/services/firestore';
 
-interface CatalogState {
+interface AppState {
   ready: boolean;
   loading: boolean;
   error: string | null;
@@ -11,9 +11,9 @@ interface CatalogState {
   refresh: () => Promise<void>;
 }
 
-const CatalogContext = createContext<CatalogState | undefined>(undefined);
+const AppContext = createContext<AppState | undefined>(undefined);
 
-export function CatalogProvider({ children }: { children: ReactNode }) {
+export function AppProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -53,11 +53,11 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
     [ready, loading, error, revision, source, refresh]
   );
 
-  return <CatalogContext.Provider value={value}>{children}</CatalogContext.Provider>;
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
 
-export function useCatalog() {
-  const ctx = useContext(CatalogContext);
-  if (!ctx) throw new Error('useCatalog must be used within CatalogProvider');
+export function useApp() {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error('useApp must be used within AppProvider');
   return ctx;
 }

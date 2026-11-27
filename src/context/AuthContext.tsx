@@ -1,8 +1,10 @@
 import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
 import {
   createUserWithEmailAndPassword,
+  GoogleAuthProvider,
   onAuthStateChanged,
   signInWithEmailAndPassword,
+  signInWithPopup,
   signOut as firebaseSignOut,
   updateProfile,
   type User,
@@ -10,14 +12,34 @@ import {
 import { auth } from '@/integrations/firebase/client';
 import { ensureProfile, getProfile } from '@/services/firestore/profiles';
 
+const googleProvider = new GoogleAuthProvider();
+
+function authErrorMessage(err: unknown, fallback: string): string {
+  const code = err && typeof err === 'object' && 'code' in err ? String((err as { code: string }).code) : '';
+  switch (code) {
+    case 'auth/popup-closed-by-user':
+    case 'auth/cancelled-popup-request':
+      return 'Cerraste la ventana de Google antes de completar el acceso.';
+    case 'auth/popup-blocked':
+      return 'El navegador bloqueó la ventana de Google. Permití popups e intentá de nuevo.';
+    case 'auth/account-exists-with-different-credential':
+      return 'Ya existe una cuenta con ese email usando otro método de acceso.';
+    case 'auth/unauthorized-domain':
+      return 'Este dominio no está autorizado en Firebase Auth.';
+    default:
+      return err instanceof Error ? err.message : fallback;
+  }
+}
+
 interface AuthState {
   user: User | null;
-  session: { access_token: string } | null;
+  idToken: string | null;
   displayName: string;
   isAdmin: boolean;
   loading: boolean;
   signUp: (email: string, password: string, name: string) => Promise<{ error: string | null }>;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
+  signInWithGoogle: () => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
 }
 
@@ -25,7 +47,7 @@ const AuthContext = createContext<AuthState | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [session, setSession] = useState<{ access_token: string } | null>(null);
+  const [idToken, setIdToken] = useState<string | null>(null);
   const [displayName, setDisplayName] = useState('');
   const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -36,7 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(true);
 
       if (!nextUser) {
-        setSession(null);
+        setIdToken(null);
         setDisplayName('');
         setIsAdmin(false);
         setLoading(false);
@@ -45,7 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       try {
         const token = await nextUser.getIdToken();
-        setSession({ access_token: token });
+        setIdToken(token);
 
         const profile = await ensureProfile(nextUser.uid, {
           displayName: nextUser.displayName || nextUser.email?.split('@')[0] || 'Usuario',
@@ -57,7 +79,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch {
         setDisplayName(nextUser.displayName || '');
         setIsAdmin(false);
-        setSession(null);
+        setIdToken(null);
       } finally {
         setLoading(false);
       }
@@ -76,7 +98,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
       return { error: null };
     } catch (err) {
-      return { error: err instanceof Error ? err.message : 'No se pudo registrar' };
+      return { error: authErrorMessage(err, 'No se pudo registrar') };
     }
   };
 
@@ -85,7 +107,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await signInWithEmailAndPassword(auth, email, password);
       return { error: null };
     } catch (err) {
-      return { error: err instanceof Error ? err.message : 'No se pudo iniciar sesión' };
+      return { error: authErrorMessage(err, 'No se pudo iniciar sesión') };
+    }
+  };
+
+  const signInWithGoogle = async () => {
+    try {
+      const credential = await signInWithPopup(auth, googleProvider);
+      await ensureProfile(credential.user.uid, {
+        displayName:
+          credential.user.displayName || credential.user.email?.split('@')[0] || 'Usuario',
+        email: credential.user.email,
+      });
+      return { error: null };
+    } catch (err) {
+      return { error: authErrorMessage(err, 'No se pudo iniciar sesión con Google') };
     }
   };
 
@@ -94,7 +130,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, session, displayName, isAdmin, loading, signUp, signIn, signOut }}>
+    <AuthContext.Provider
+      value={{ user, idToken, displayName, isAdmin, loading, signUp, signIn, signInWithGoogle, signOut }}
+    >
       {children}
     </AuthContext.Provider>
   );

@@ -142,16 +142,6 @@ async function seedCollections() {
   console.log(`Escribiendo ${countryRows.length} countries...`);
   const countriesCount = await commitInBatches(countryRows, COLLECTIONS.countries);
 
-  // Documento marcador para catalog_sync_errors (crea la colección)
-  await db.collection(COLLECTIONS.catalogSyncErrors).doc('_init').set({
-    productId: '_init',
-    country: null,
-    reason: 'bootstrap',
-    message: 'Colección inicializada',
-    details: null,
-    createdAt: new Date().toISOString(),
-  });
-
   const schema = {
     version: 1,
     collections: Object.values(COLLECTIONS),

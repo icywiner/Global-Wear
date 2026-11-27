@@ -3,7 +3,6 @@ export const COLLECTIONS = {
   profiles: 'profiles',
   products: 'products',
   offers: 'offers',
-  catalogSyncErrors: 'catalog_sync_errors',
   countries: 'countries',
   meta: '_meta',
 } as const;

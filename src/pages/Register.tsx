@@ -3,9 +3,10 @@ import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { Eye, EyeOff, AlertCircle, CheckCircle, Mail, Lock, User } from 'lucide-react';
 import AuthLayout from '@/components/auth/AuthLayout';
+import GoogleSignInButton, { AuthDivider } from '@/components/auth/GoogleSignInButton';
 
 export default function Register() {
-  const { user, signUp, loading } = useAuth();
+  const { user, signUp, signInWithGoogle, loading } = useAuth();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -37,6 +38,14 @@ export default function Register() {
     } else {
       setSuccess(true);
     }
+    setSubmitting(false);
+  };
+
+  const handleGoogle = async () => {
+    setError('');
+    setSubmitting(true);
+    const { error } = await signInWithGoogle();
+    if (error) setError(error);
     setSubmitting(false);
   };
 
@@ -85,14 +94,17 @@ export default function Register() {
         </>
       }
     >
-      <form onSubmit={handleSubmit} className="space-y-5">
-        {error && (
-          <div className="flex items-start gap-2 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
+      {error && (
+        <div className="mb-5 flex items-start gap-2 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
 
+      <GoogleSignInButton onClick={handleGoogle} disabled={submitting} label="Registrarse con Google" />
+      <AuthDivider />
+
+      <form onSubmit={handleSubmit} className="space-y-5">
         <div>
           <label htmlFor="reg-name" className="mb-1.5 block text-sm font-medium text-foreground">
             Nombre

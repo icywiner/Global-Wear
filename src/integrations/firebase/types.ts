@@ -44,15 +44,6 @@ export interface OfferDoc {
   physicalStockVerified: boolean;
 }
 
-export interface CatalogSyncErrorDoc {
-  productId: string;
-  country: string | null;
-  reason: string | null;
-  message: string | null;
-  details: Record<string, unknown> | null;
-  createdAt: string;
-}
-
 export interface CountryDoc {
   code: string;
   name: string;
